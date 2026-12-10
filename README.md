@@ -4,12 +4,16 @@
 
 ![Java 21](https://img.shields.io/badge/Java-21-informational)
 ![Spring Boot 3](https://img.shields.io/badge/Spring%20Boot-3-6DB33F)
+![Website](https://img.shields.io/badge/website-access--scheduler.de-1f6feb)
 ![On-premises](https://img.shields.io/badge/deployment-on--premises-blue)
-![Windows Server 2025](https://img.shields.io/badge/tested%20on-Windows%20Server%202025-0078D4)
+![Targets](https://img.shields.io/badge/targets-Windows%20Server%20%7C%20Linux-0078D4)
 ![UI](https://img.shields.io/badge/UI-DE%20%2F%20EN-lightgrey)
 ![Version](https://img.shields.io/badge/version-0.3-success)
 
-🌐 German product page with datasheets and sample agreements: **[access-scheduler.de](https://access-scheduler.de/)**
+🌐 **Product page: [access-scheduler.de](https://access-scheduler.de/)** — datasheets, the BSI
+OPS.1.2.5 mapping and a sample works agreement, all public (German).
+
+**[→ Try it · request a trial](https://access-scheduler.de/testversion.html)**
 
 ---
 
@@ -85,9 +89,9 @@ Server 2025 test VM. Credentials are blurred.)*
 | Backend | Java 21, Spring Boot 3, Spring Security, JPA / Hibernate |
 | Frontend | Server-rendered Thymeleaf, no JS framework, no CDN dependencies, dark mode, i18n (DE/EN) |
 | Database | Embedded database, no separate administration — or Microsoft SQL Server with ledger table for the audit log |
-| Target machines | Windows Server with a small agent. The agent dials out to the server, so **no inbound port** needs opening on the target. |
-| Agent | Go, native Windows service; long-polling, mTLS with a machine certificate, signed self-update distributed from the console |
-| Windows sign-in | Credential Provider DLL in C, named-pipe IPC with a SYSTEM-only ACL |
+| Target machines | Windows Server or Linux, each with a small agent. The agent dials out to the server, so **no inbound port** needs opening on the target. |
+| Agent | Go, single dependency-free binary: native Windows service and systemd unit. Long-polling, mTLS with a machine certificate, signed self-update distributed from the console |
+| Windows sign-in | Credential Provider DLL in C, named-pipe IPC with a SYSTEM-only ACL (Windows targets only) |
 | Remote-access tooling | AnyDesk (bring your own licence) via local CLI, TeamViewer on request — both behind a common `RemoteAccessProvider` interface |
 | Auth | Seven roles (requester, approver, substitute, team lead, secretariat, auditor, admin), per-role mandatory 2FA, Argon2id, forced first-login password change, lockout after failed attempts |
 | Transport & crypto | TLS for the web UI, mutual TLS for agents, encrypted audit data at rest, HMAC hash chain |
@@ -113,8 +117,8 @@ you can forward it to a works council before anyone has to talk to me.
 ## Testing
 
 Beyond unit and integration tests, every release goes through an end-to-end pass on real virtual
-machines (Windows Server 2025 with a real AnyDesk install): request, approval, live session, the
-connection cut at window end, and the agent's self-update.
+machines — Windows Server 2025 and Debian, each with a real AnyDesk install: request, approval, live
+session, the connection cut at window end, and the agent's self-update.
 
 ## Status
 
@@ -126,7 +130,8 @@ customer-hosted installations, and among public bodies that have to make remote 
 - For public bodies the amount typically stays below the direct-award thresholds
 
 **Interested in a demo?** [kontakt@access-scheduler.de](mailto:kontakt@access-scheduler.de) or via my
-GitHub profile.
+GitHub profile. Everything else — trial download, datasheets, pricing on request — is on
+**[access-scheduler.de](https://access-scheduler.de/)**.
 
 ## Security
 
