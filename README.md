@@ -1,19 +1,41 @@
 # Access Scheduler
 
-**Asynchronous, time-boxed and fully audited approval for remote support access.**
+**Remote support access that only exists because someone said yes — and can prove it afterwards.**
 
-Software vendors who support customer-hosted systems usually get in by phone: the engineer calls
-the customer's IT contact, who reads out a TeamViewer or AnyDesk code. If that person is in a
-meeting, on holiday or sick, the ticket stalls, and nobody can say afterwards who was on which
-machine, when, or why.
+![Java 21](https://img.shields.io/badge/Java-21-informational)
+![Spring Boot 3](https://img.shields.io/badge/Spring%20Boot-3-6DB33F)
+![On-premises](https://img.shields.io/badge/deployment-on--premises-blue)
+![Windows Server 2025](https://img.shields.io/badge/tested%20on-Windows%20Server%202025-0078D4)
+![UI](https://img.shields.io/badge/UI-DE%20%2F%20EN-lightgrey)
+![Version](https://img.shields.io/badge/version-0.3-success)
 
-Access Scheduler replaces that call. The engineer requests a time window, the customer approves it
-whenever they get to it, and only inside that window can a connection be made. Every step lands in
-a tamper-evident audit log.
+🌐 German product page with datasheets and sample agreements: **[access-scheduler.de](https://access-scheduler.de/)**
+
+---
+
+## The problem
+
+A vendor has to touch a server that runs at the customer's site. So the engineer calls the
+customer's IT contact, who reads out a TeamViewer or AnyDesk code. If that person is in a meeting,
+on holiday or sick, the ticket waits. Meanwhile the connection password has been valid for years —
+also at night, also at weekends — and nobody can say afterwards who was on which machine, when, and
+why.
+
+In German public bodies this collides with written rules: works agreements (*Dienstvereinbarungen*)
+and BSI IT-Grundschutz **OPS.1.2.5 (Fernwartung)** require remote access to be approved, time-limited
+and traceable. Spreadsheets and phone calls do not satisfy that.
+
+Access Scheduler turns the call into an approval:
+
+- the engineer **requests** a window, with a reason and a ticket number,
+- someone from the customer's house **approves** — asynchronously, or via a substitute while away,
+- the connection **only works inside that window**, and the password is rotated when it ends,
+- every step lands in a **hash-chained audit log** that works councils and data protection officers
+  can read themselves.
 
 > **Commercial product, source available on request.**
-> This repository is a showcase. The code is in a private repository; I'm happy to walk through it
-> live in an interview.
+> This repository is a showcase: screenshots, architecture notes and links to the public documents.
+> The code lives in a private repository — happy to walk through it live.
 
 ![Request → approve → connect → watch → audit](screenshots/flow.gif)
 
@@ -21,69 +43,98 @@ a tamper-evident audit log.
 
 ## How it works
 
+Five steps, none of which needs training.
+
 | 1. Request | 2. Approve |
 |---|---|
 | ![New access request](screenshots/1-request.png) | ![Approver decision](screenshots/2-approve.png) |
-| The engineer picks a machine, gives a reason and ticket, and asks for "now, for 30 minutes" or a scheduled window. Waiting for approval doesn't eat into the window. | The customer's approver (or their substitute, or a team) approves, denies, or proposes a different window, asynchronously and with no call needed. |
+| The engineer picks the target machine, states reason and ticket, and asks for "now" or a scheduled window. Approvers are notified by e-mail immediately. | An approver from the customer's house approves, denies with a reason, or proposes another window. Absence → substitute → escalation team, configured per team. Nobody can approve their own request. |
 
 | 3. Connect | 4. Watch live |
 |---|---|
 | ![Session with one-time credentials](screenshots/3-connect.png) | ![Read-only live view](screenshots/4-watch-live.png) |
-| Inside the approved window the app sets a one-time AnyDesk password on the target machine and hands it over. When the window ends, the password is rotated and the connection cut. | Approvers can watch the session read-only while it runs. Opening that view is audited too. |
+| Inside the approved window the server sets a **one-time AnyDesk password** and hands it over. Optionally it signs the engineer into a dedicated Windows account, so they never see the password. At window end: password rotated, session cut, account logged off and disabled. | For selected machines, approvers can watch the running session read-only. The engineer is told beforehand, every opening is audited, and **no screen content is stored**. |
 
 | 5. Audit |
 |---|
 | ![Hash-chained audit log](screenshots/5-audit-log.png) |
-| An append-only, encrypted, hash-chained log: any edited, removed or inserted entry breaks the chain at that point. Filter and export to CSV/JSON. |
+| Append-only, encrypted, hash-chained: any edited, removed or inserted entry breaks the chain at that point — and the integrity check points at the broken entry. On SQL Server the log is additionally a **ledger table**. Filter, export to CSV/JSON. Works council and data protection officer get their own **read-only account**. |
 
-*(The UI is available in German and English; these screenshots are from the German pilot setup,
-captured on a real test VM. Credentials are blurred.)*
+*(UI ships in German and English; screenshots are from the German pilot setup on a real Windows
+Server 2025 test VM. Credentials are blurred.)*
 
-## Features
+## What makes it different
 
-- **Two-clock timing model**: approval SLA and access window are tracked separately; quick
-  requests start counting from approval or first connection.
-- **Routing & delegation**: absence/substitution (full or window-scoped, chained) and team-based
+- **Brokered, not just logged.** Credentials exist only inside the approved window. Out-of-window
+  access is blocked, not merely recorded — and revoking an approval terminates a running session.
+- **Two-clock timing model.** Approval SLA and the access window are tracked separately, so waiting
+  for approval doesn't eat the maintenance slot. Quick requests start counting from approval or
+  first login.
+- **Approvals that don't stall.** Full and window-scoped substitution (chainable), plus team-based
   approval with threshold fallback. Delegations are flagged in the audit trail.
-- **Real access brokering**: credentials exist only inside the approved window, so out-of-window
-  access is blocked, not just logged. Revocation after approval ends sessions immediately.
-- **Lightweight on-machine agent**: one dependency-free binary for Linux (systemd) and Windows
-  (native service). It long-polls the server, never listens on a port, uses mTLS and updates itself.
-- **Console sign-in**: a Windows credential provider can sign the engineer in automatically
-  for the length of the session.
-- **Security**: Argon2id passwords, forced first-login password change, optional TOTP, audit
-  encryption at rest, configurable retention and purge.
-- **Calendar integration**: iMIP invites (`.ics`, `METHOD:REQUEST`) that update when windows change.
-- **On-premises first**: no customer session content ever passes through the server, only metadata.
-  Built with German public-sector and Mittelstand data-protection requirements in mind.
+- **Runs inside the fence.** On your own Windows Server. No connection to the vendor, no automatic
+  update lookup, no third-party content in the UI — no CDN fonts, no analytics, nothing that phones
+  home.
+- **Nothing sensitive passes through it.** Server and agent broker access and store metadata only;
+  the screen stream stays between AnyDesk on the target and the engineer.
 
-## Tech stack
+## Under the hood
 
-| Area | Technology |
+| Area | Implementation |
 |---|---|
 | Backend | Java 21, Spring Boot 3, Spring Security, JPA / Hibernate |
 | Frontend | Server-rendered Thymeleaf, no JS framework, no CDN dependencies, dark mode, i18n (DE/EN) |
-| Database | H2 (demo) / PostgreSQL (production) |
-| Agent | Go, cross-compiled for Linux and Windows; Windows service, session-0 → console capture via Win32 APIs |
-| Windows sign-in | Credential Provider DLL in C, named-pipe IPC with SYSTEM-only ACL |
-| Integrations | AnyDesk (local CLI), TeamViewer (REST API) behind a common `RemoteAccessProvider` interface |
-| Auth & crypto | Argon2id, TOTP, mTLS for agents, HMAC hash-chained audit log, encryption at rest |
-| Install | Guided install wizard; per-OS agent packages (`.zip` for Windows, `.tar.gz` for Linux) generated by the server |
+| Database | Embedded database, no separate administration — or Microsoft SQL Server with ledger table for the audit log |
+| Target machines | Windows Server with a small agent. The agent dials out to the server, so **no inbound port** needs opening on the target. |
+| Agent | Go, native Windows service; long-polling, mTLS with a machine certificate, signed self-update distributed from the console |
+| Windows sign-in | Credential Provider DLL in C, named-pipe IPC with a SYSTEM-only ACL |
+| Remote-access tooling | AnyDesk (bring your own licence) via local CLI, TeamViewer on request — both behind a common `RemoteAccessProvider` interface |
+| Auth | Seven roles (requester, approver, substitute, team lead, secretariat, auditor, admin), per-role mandatory 2FA, Argon2id, forced first-login password change, lockout after failed attempts |
+| Transport & crypto | TLS for the web UI, mutual TLS for agents, encrypted audit data at rest, HMAC hash chain |
+| Notifications | E-mail through your own mail server, with iMIP calendar invites (`.ics`, `METHOD:REQUEST`) that update when a window changes |
+| Install | Guided browser setup; per-machine agent packages generated by the server; updates by re-running the installer — data and settings survive |
+
+## Built for an audit, not for a demo
+
+The parts that decide whether a project actually goes live are written, not promised:
+
+- **Mapping of BSI OPS.1.2.5**, requirement by requirement, showing what the product covers and what
+  stays with the operator.
+- **Data-protection information sheet**: what is stored, for how long, who can read it — and what is
+  never stored.
+- **Sample works agreement** (*Muster-Dienstvereinbarung Fernwartung*), modelled on published
+  agreements and matched to the product.
+- **Security/CRA**: coordinated disclosure with fixed response times, five years of security updates
+  per release, CycloneDX SBOM shipped with every installation.
+
+All of it is public at [access-scheduler.de](https://access-scheduler.de/#unterlagen) — no login, so
+you can forward it to a works council before anyone has to talk to me.
 
 ## Testing
 
-Beyond unit and integration tests, every release goes through a full end-to-end pass on real
-virtual machines (Windows Server 2025 and Debian, each with a real AnyDesk install), covering
-request, approval, live session, the connection cut at window end, and the self-update of the agent.
+Beyond unit and integration tests, every release goes through an end-to-end pass on real virtual
+machines (Windows Server 2025 with a real AnyDesk install): request, approval, live session, the
+connection cut at window end, and the agent's self-update.
 
 ## Status
 
-Pilot-ready (v0.3). Looking for first pilot customers among software vendors with
-customer-hosted installations.
+**Pilot-ready (v0.3).** Looking for first pilot customers among software vendors with
+customer-hosted installations, and among public bodies that have to make remote support defensible.
 
-**Interested in a demo or the source?** Reach out via my GitHub profile or LinkedIn.
+- 60 days free, on your own server, with your real service provider
+- Licence per installation and year, tiered by number of target machines, XRechnung on request
+- For public bodies the amount typically stays below the direct-award thresholds
+
+**Interested in a demo?** [kontakt@access-scheduler.de](mailto:kontakt@access-scheduler.de) or via my
+GitHub profile.
+
+## Security
+
+Please report vulnerabilities to **security@access-scheduler.de**, not through public issues.
+Acknowledgement within 2 working days, first assessment within 5, critical fixes targeted at 14 days,
+disclosure coordinated with you. Full process: [Security / CRA](https://access-scheduler.de/dokumente/sicherheit.html).
 
 ---
 
-© All rights reserved. The screenshots and this description may be shared; the software itself is
-proprietary.
+© 2026 Jannis Tjark Folger — all rights reserved. The screenshots and this description may be shared;
+the software itself is proprietary.
